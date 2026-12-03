@@ -1,13 +1,26 @@
 @extends('layouts.app')
 
-@section('title', 'Detalle del Cliente — Soporte Laptops')
+@section('title', 'Ficha del Cliente — Soporte Laptops')
 
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="fw-bold mb-0">{{ $cliente->nombre_completo }}</h3>
+    <div>
+        <h3 class="fw-bold mb-0">{{ $cliente->apellidos }}, {{ $cliente->nombres }}</h3>
+        <span class="text-muted">DNI {{ $cliente->dni }}</span>
+    </div>
     <div class="d-flex gap-2">
-        <a href="{{ route('clientes.edit', $cliente) }}" class="btn btn-warning">Editar</a>
-        <a href="{{ route('clientes.index') }}" class="btn btn-secondary">Volver</a>
+        <a href="{{ route('clientes.edit', $cliente) }}" class="btn btn-warning">
+            <i class="bi bi-pencil-square me-1"></i>Editar
+        </a>
+        <form action="{{ route('clientes.destroy', $cliente) }}" method="POST"
+              onsubmit="return confirm('¿Eliminar a este cliente?')">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="btn btn-danger">
+                <i class="bi bi-trash me-1"></i>Eliminar
+            </button>
+        </form>
+        <a href="{{ route('clientes.index') }}" class="btn btn-secondary">Volver al listado</a>
     </div>
 </div>
 
@@ -15,7 +28,7 @@
     <div class="card-body">
         <div class="row g-3">
             <div class="col-md-3"><strong>DNI:</strong> {{ $cliente->dni }}</div>
-            <div class="col-md-3"><strong>Teléfono:</strong> {{ $cliente->telefono }}</div>
+            <div class="col-md-3"><strong>Celular:</strong> {{ $cliente->telefono ?? '—' }}</div>
             <div class="col-md-3"><strong>Correo:</strong> {{ $cliente->email ?? 'No registrado' }}</div>
             <div class="col-md-3"><strong>Dirección:</strong> {{ $cliente->direccion ?? 'No registrada' }}</div>
         </div>
@@ -24,7 +37,7 @@
 
 <div class="card border-0 shadow-sm">
     <div class="card-header bg-white py-3">
-        <h5 class="mb-0 fw-semibold">Historial de Órdenes de Servicio</h5>
+        <h5 class="mb-0 fw-semibold">Últimas Órdenes de Servicio</h5>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -39,7 +52,7 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse($cliente->ordenesServicio as $orden)
+                @forelse($ordenes as $orden)
                 <tr>
                     <td class="fw-semibold">{{ $orden->codigo_orden }}</td>
                     <td>{{ $orden->marca_laptop }} {{ $orden->modelo_laptop }}</td>
@@ -52,7 +65,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" class="text-center text-muted py-4">Este cliente aún no tiene órdenes registradas.</td>
+                    <td colspan="6" class="text-center text-muted py-4">Este cliente no tiene órdenes registradas.</td>
                 </tr>
                 @endforelse
             </tbody>

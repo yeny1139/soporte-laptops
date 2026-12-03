@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreClienteRequest;
+use App\Http\Requests\UpdateClienteRequest;
 use App\Models\Cliente;
 use Illuminate\Http\Request;
 
@@ -9,15 +11,16 @@ class ClienteController extends Controller
 {
     public function index(Request $request)
     {
-        $buscar = $request->input('buscar');
+        $buscar = trim($request->input('buscar', ''));
 
         $clientes = Cliente::withCount('ordenesServicio')
             ->when($buscar, function ($query, $buscar) {
-                $query->where('dni', 'like', "%{$buscar}%")
-                      ->orWhere('nombres', 'like', "%{$buscar}%")
-                      ->orWhere('apellidos', 'like', "%{$buscar}%");
+                $query->where('dni', 'like', "{$buscar}%")
+                      ->orWhere('nombres', 'ilike', "%{$buscar}%")
+                      ->orWhere('apellidos', 'ilike', "%{$buscar}%");
             })
-            ->latest()
+            ->orderBy('apellidos')
+            ->orderBy('nombres')
             ->paginate(10)
             ->withQueryString();
 
@@ -26,31 +29,26 @@ class ClienteController extends Controller
 
     public function create()
     {
-        return view('clientes.create');
+        return view('clientes.create', ['cliente' => new Cliente()]);
     }
 
-    public function store(Request $request)
+    public function store(StoreClienteRequest $request)
     {
-        $data = $request->validate([
-            'dni'       => ['required', 'digits:8', 'unique:clientes,dni'],
-            'nombres'   => ['required', 'string', 'max:100'],
-            'apellidos' => ['required', 'string', 'max:100'],
-            'telefono'  => ['required', 'string', 'max:20'],
-            'email'     => ['nullable', 'email', 'max:120'],
-            'direccion' => ['nullable', 'string', 'max:255'],
-        ]);
+        $cliente = Cliente::create($request->validated());
 
-        Cliente::create($data);
-
-        return redirect()->route('clientes.index')
+        return redirect()->route('clientes.show', $cliente)
             ->with('success', 'Cliente registrado correctamente.');
     }
 
     public function show(Cliente $cliente)
     {
-        $cliente->load(['ordenesServicio.tecnico']);
+        $ordenes = $cliente->ordenesServicio()
+            ->with('tecnico')
+            ->latest()
+            ->take(5)
+            ->get();
 
-        return view('clientes.show', compact('cliente'));
+        return view('clientes.show', compact('cliente', 'ordenes'));
     }
 
     public function edit(Cliente $cliente)
@@ -58,32 +56,23 @@ class ClienteController extends Controller
         return view('clientes.edit', compact('cliente'));
     }
 
-    public function update(Request $request, Cliente $cliente)
+    public function update(UpdateClienteRequest $request, Cliente $cliente)
     {
-        $data = $request->validate([
-            'dni'       => ['required', 'digits:8', 'unique:clientes,dni,' . $cliente->id],
-            'nombres'   => ['required', 'string', 'max:100'],
-            'apellidos' => ['required', 'string', 'max:100'],
-            'telefono'  => ['required', 'string', 'max:20'],
-            'email'     => ['nullable', 'email', 'max:120'],
-            'direccion' => ['nullable', 'string', 'max:255'],
-        ]);
+        $cliente->update($request->validated());
 
-        $cliente->update($data);
-
-        return redirect()->route('clientes.index')
+        return redirect()->route('clientes.show', $cliente)
             ->with('success', 'Datos del cliente actualizados.');
     }
 
     public function destroy(Cliente $cliente)
     {
         if ($cliente->ordenesServicio()->exists()) {
-            return back()->with('error', 'No se puede eliminar un cliente que tiene órdenes de servicio registradas.');
+            return back()->with('error', 'No se puede eliminar: el cliente tiene órdenes de servicio registradas.');
         }
 
         $cliente->delete();
 
         return redirect()->route('clientes.index')
-            ->with('success', 'Cliente eliminado correctamente.');
+            ->with('success', 'Cliente eliminado.');
     }
 }
