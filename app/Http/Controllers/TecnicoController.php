@@ -2,62 +2,67 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Facades\Auth;
+use App\Http\Requests\StoreTecnicoRequest;
+use App\Http\Requests\UpdateTecnicoRequest;
 use App\Models\Tecnico;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class TecnicoController extends Controller
 {
-    private function autorizarAdmin()
+    private function autorizarAdmin(): void
     {
-        if (Auth::user()->rol !== 'administrador') {
-            abort(403, 'Acceso restringido solo para administradores.');
+        if (Auth::user()?->rol !== 'administrador') {
+            abort(403, 'Solo el administrador puede gestionar el personal técnico.');
         }
     }
 
-    public function index()
+    public function index(Request $request)
     {
         $this->autorizarAdmin();
 
-        $tecnicos = Tecnico::withCount('ordenesServicio')
-            ->with('user')
-            ->latest()
-            ->paginate(10);
+        $buscar       = trim($request->input('buscar', ''));
+        $especialidad = $request->input('especialidad');
+        $estado       = $request->input('estado', 'activos');
 
-        return view('tecnicos.index', compact('tecnicos'));
+        $tecnicos = Tecnico::query()
+            ->deEspecialidad($especialidad)
+            ->when($estado === 'activos', fn ($q) => $q->activos())
+            ->when($estado === 'inactivos', fn ($q) => $q->where('activo', false))
+            ->when($buscar, function ($q, $buscar) {
+                $q->where(function ($sub) use ($buscar) {
+                    $sub->where('apellidos', 'ilike', "%{$buscar}%")
+                        ->orWhere('dni', 'like', "{$buscar}%")
+                        ->orWhere('codigo_tecnico', 'ilike', "{$buscar}%");
+                });
+            })
+            ->withCount('ordenesServicio')
+            ->with('user')
+            ->orderBy('apellidos')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('tecnicos.index', compact('tecnicos', 'buscar', 'especialidad', 'estado'));
     }
 
     public function create()
     {
         $this->autorizarAdmin();
 
-        $usuariosTecnicos = User::where('rol', 'tecnico')
-            ->whereDoesntHave('tecnico')
-            ->get();
-
-        return view('tecnicos.create', compact('usuariosTecnicos'));
+        return view('tecnicos.create', [
+            'tecnico' => new Tecnico(),
+            'cuentas' => $this->cuentasDisponibles(),
+        ]);
     }
 
-    public function store(Request $request)
+    public function store(StoreTecnicoRequest $request)
     {
         $this->autorizarAdmin();
 
-        $data = $request->validate([
-            'user_id'        => ['nullable', 'exists:users,id', 'unique:tecnicos,user_id'],
-            'dni'            => ['required', 'digits:8', 'unique:tecnicos,dni'],
-            'nombres'        => ['required', 'string', 'max:100'],
-            'apellidos'      => ['required', 'string', 'max:100'],
-            'especialidad'   => ['required', 'string', 'max:120'],
-            'codigo_tecnico' => ['required', 'string', 'max:20', 'unique:tecnicos,codigo_tecnico'],
-            'activo'         => ['nullable', 'boolean'],
-        ]);
+        $tecnico = Tecnico::create($request->validated());
 
-        $data['activo'] = $request->boolean('activo', true);
-
-        Tecnico::create($data);
-
-        return redirect()->route('tecnicos.index')
+        return redirect()->route('tecnicos.show', $tecnico)
             ->with('success', 'Técnico registrado correctamente.');
     }
 
@@ -65,58 +70,72 @@ class TecnicoController extends Controller
     {
         $this->autorizarAdmin();
 
-        $tecnico->load(['user', 'ordenesServicio.cliente']);
+        $ordenesPendientes = $tecnico->ordenesServicio()
+            ->with('cliente')
+            ->whereIn('estado', ['pendiente', 'en_diagnostico', 'en_reparacion'])
+            ->latest()
+            ->take(10)
+            ->get();
 
-        return view('tecnicos.show', compact('tecnico'));
+        return view('tecnicos.show', [
+            'tecnico'           => $tecnico->load('user'),
+            'ordenesPendientes' => $ordenesPendientes,
+        ]);
     }
 
     public function edit(Tecnico $tecnico)
     {
         $this->autorizarAdmin();
 
-        $usuariosTecnicos = User::where('rol', 'tecnico')
-            ->where(function ($query) use ($tecnico) {
-                $query->whereDoesntHave('tecnico')
-                      ->orWhere('id', $tecnico->user_id);
-            })
-            ->get();
-
-        return view('tecnicos.edit', compact('tecnico', 'usuariosTecnicos'));
+        return view('tecnicos.edit', [
+            'tecnico' => $tecnico,
+            'cuentas' => $this->cuentasDisponibles($tecnico),
+        ]);
     }
 
-    public function update(Request $request, Tecnico $tecnico)
+    public function update(UpdateTecnicoRequest $request, Tecnico $tecnico)
     {
         $this->autorizarAdmin();
 
-        $data = $request->validate([
-            'user_id'        => ['nullable', 'exists:users,id', 'unique:tecnicos,user_id,' . $tecnico->id],
-            'dni'            => ['required', 'digits:8', 'unique:tecnicos,dni,' . $tecnico->id],
-            'nombres'        => ['required', 'string', 'max:100'],
-            'apellidos'      => ['required', 'string', 'max:100'],
-            'especialidad'   => ['required', 'string', 'max:120'],
-            'codigo_tecnico' => ['required', 'string', 'max:20', 'unique:tecnicos,codigo_tecnico,' . $tecnico->id],
-            'activo'         => ['nullable', 'boolean'],
-        ]);
+        $tecnico->update($request->validated());
 
-        $data['activo'] = $request->boolean('activo');
-
-        $tecnico->update($data);
-
-        return redirect()->route('tecnicos.index')
+        return redirect()->route('tecnicos.show', $tecnico)
             ->with('success', 'Datos del técnico actualizados.');
     }
 
-    public function destroy(Tecnico $tecnico)
+    public function cambiarEstado(Tecnico $tecnico)
     {
         $this->autorizarAdmin();
 
-        if ($tecnico->ordenesServicio()->exists()) {
-            return back()->with('error', 'No se puede eliminar un técnico con órdenes asignadas. Márcalo como inactivo.');
+        $tecnico->update(['activo' => ! $tecnico->activo]);
+
+        if ($tecnico->activo) {
+            return back()->with('success', 'Técnico activado correctamente.');
         }
 
-        $tecnico->delete();
+        $pendientes = $tecnico->ordenesServicio()
+            ->whereIn('estado', ['pendiente', 'en_diagnostico', 'en_reparacion'])
+            ->count();
 
-        return redirect()->route('tecnicos.index')
-            ->with('success', 'Técnico eliminado correctamente.');
+        $aviso = 'Técnico desactivado: ya no recibirá nuevas órdenes de servicio (RN04).';
+
+        if ($pendientes > 0) {
+            $aviso .= " Tiene {$pendientes} órdenes en curso por reasignar.";
+        }
+
+        return back()->with('success', $aviso);
+    }
+
+    private function cuentasDisponibles(?Tecnico $tecnico = null)
+    {
+        return User::where('rol', 'tecnico')
+            ->where(function ($q) use ($tecnico) {
+                $q->whereDoesntHave('tecnico');
+                if ($tecnico?->user_id) {
+                    $q->orWhere('id', $tecnico->user_id);
+                }
+            })
+            ->orderBy('name')
+            ->get();
     }
 }

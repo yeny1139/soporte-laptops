@@ -20,7 +20,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [AuthController::class, 'dashboard'])->name('dashboard');
 
     Route::resource('clientes', ClienteController::class);
-    Route::resource('tecnicos', TecnicoController::class);
+    Route::resource('tecnicos', TecnicoController::class)->except(['destroy']);
+    Route::patch('tecnicos/{tecnico}/estado', [TecnicoController::class, 'cambiarEstado'])
+        ->name('tecnicos.estado');
     Route::resource('ordenes', OrdenServicioController::class);
     Route::resource('reparaciones', ReparacionController::class);
 });

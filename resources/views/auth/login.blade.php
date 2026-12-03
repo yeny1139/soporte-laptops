@@ -20,7 +20,7 @@
                         <label for="email" class="form-label">Correo electrónico</label>
                         <input type="email" name="email" id="email" value="{{ old('email') }}"
                                class="form-control @error('email') is-invalid @enderror"
-                               placeholder="admin@soporte.test" required autofocus>
+                               placeholder="usuario@soporte.test" required autofocus>
                         @error('email')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -45,14 +45,6 @@
                         <i class="bi bi-box-arrow-in-right me-1"></i>Ingresar
                     </button>
                 </form>
-
-                <hr class="my-4">
-                <div class="small text-muted">
-                    <div class="fw-semibold mb-1">Cuentas de prueba (clave: <code>password</code>):</div>
-                    <div>• <code>admin@soporte.test</code> (Administrador)</div>
-                    <div>• <code>recepcion@soporte.test</code> (Recepción)</div>
-                    <div>• <code>tecnico@soporte.test</code> (Técnico)</div>
-                </div>
             </div>
         </div>
     </div>

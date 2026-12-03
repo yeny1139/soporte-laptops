@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Tecnico extends Model
 {
     use HasFactory;
+
+    public const ESPECIALIDADES = [
+        'Hardware y Placas',
+        'Microsoldadura',
+        'Pantallas y Bisagras',
+        'Software y Sistemas',
+        'Mantenimiento Preventivo',
+    ];
 
     protected $fillable = [
         'user_id', 'dni', 'nombres', 'apellidos',
@@ -24,6 +33,18 @@ class Tecnico extends Model
     public function getNombreCompletoAttribute(): string
     {
         return "{$this->nombres} {$this->apellidos}";
+    }
+
+    public function scopeActivos(Builder $consulta): void
+    {
+        $consulta->where('activo', true);
+    }
+
+    public function scopeDeEspecialidad(Builder $consulta, ?string $especialidad): void
+    {
+        if ($especialidad) {
+            $consulta->where('especialidad', $especialidad);
+        }
     }
 
     public function user(): BelongsTo
