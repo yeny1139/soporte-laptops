@@ -73,32 +73,28 @@ class OrdenServicioController extends Controller
             ->with('success', 'Orden de servicio registrada correctamente.');
     }
 
-    public function show(OrdenServicio $ordene)
+    public function show(OrdenServicio $orden)
     {
-        $ordene->load(['cliente', 'tecnico', 'reparacion']);
+        $orden->load(['cliente', 'tecnico', 'reparacion']);
 
-        return view('ordenes.show', ['orden' => $ordene]);
+        return view('ordenes.show', compact('orden'));
     }
 
-    public function edit(OrdenServicio $ordene)
+    public function edit(OrdenServicio $orden)
     {
         $clientes = Cliente::orderBy('apellidos')->get();
         $tecnicos = Tecnico::where('activo', true)
-            ->orWhere('id', $ordene->tecnico_id)
+            ->orWhere('id', $orden->tecnico_id)
             ->orderBy('apellidos')
             ->get();
 
-        return view('ordenes.edit', [
-            'orden'    => $ordene,
-            'clientes' => $clientes,
-            'tecnicos' => $tecnicos,
-        ]);
+        return view('ordenes.edit', compact('orden', 'clientes', 'tecnicos'));
     }
 
-    public function update(Request $request, OrdenServicio $ordene)
+    public function update(Request $request, OrdenServicio $orden)
     {
         $data = $request->validate([
-            'codigo_orden'       => ['required', 'string', 'max:20', 'unique:ordenes_servicio,codigo_orden,' . $ordene->id],
+            'codigo_orden'       => ['required', 'string', 'max:20', 'unique:ordenes_servicio,codigo_orden,' . $orden->id],
             'cliente_id'         => ['required', 'exists:clientes,id'],
             'tecnico_id'         => ['nullable', 'exists:tecnicos,id'],
             'marca_laptop'       => ['required', 'string', 'max:80'],
@@ -109,19 +105,19 @@ class OrdenServicioController extends Controller
             'estado'             => ['required', 'in:pendiente,en_proceso,reparada,cancelada'],
         ]);
 
-        $ordene->update($data);
+        $orden->update($data);
 
-        return redirect()->route('ordenes.show', $ordene)
+        return redirect()->route('ordenes.show', $orden)
             ->with('success', 'Orden de servicio actualizada.');
     }
 
-    public function destroy(OrdenServicio $ordene)
+    public function destroy(OrdenServicio $orden)
     {
-        if ($ordene->reparacion()->exists()) {
+        if ($orden->reparacion()->exists()) {
             return back()->with('error', 'No se puede eliminar una orden que ya tiene una reparación registrada.');
         }
 
-        $ordene->delete();
+        $orden->delete();
 
         return redirect()->route('ordenes.index')
             ->with('success', 'Orden de servicio eliminada.');

@@ -41,10 +41,15 @@
                             <i class="bi bi-tools me-1"></i>Reparaciones
                         </a>
                     </li>
-                    @if(auth()->user()->rol === 'administrador')
+                    @if(auth()->user()->tieneRol('administrador'))
                     <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('tecnicos.*') ? 'active' : '' }}" href="{{ route('tecnicos.index') }}">
                             <i class="bi bi-person-badge me-1"></i>Técnicos
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('usuarios.*') ? 'active' : '' }}" href="{{ route('usuarios.index') }}">
+                            <i class="bi bi-person-gear me-1"></i>Usuarios
                         </a>
                     </li>
                     @endif
@@ -53,7 +58,7 @@
                 <div class="d-flex align-items-center text-white gap-3">
                     <span class="small">
                         <i class="bi bi-person-circle me-1"></i>{{ auth()->user()->name }}
-                        <span class="badge bg-secondary text-uppercase ms-1">{{ auth()->user()->rol }}</span>
+                        <span class="badge bg-secondary ms-1">{{ auth()->user()->nombreRol() }}</span>
                     </span>
                     <form action="{{ route('logout') }}" method="POST" class="d-inline">
                         @csrf

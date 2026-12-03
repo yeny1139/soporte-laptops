@@ -8,9 +8,11 @@
         <h3 class="fw-bold mb-0">Clientes</h3>
         <small class="text-muted">{{ $clientes->total() }} clientes encontrados</small>
     </div>
-    <a href="{{ route('clientes.create') }}" class="btn btn-primary">
-        <i class="bi bi-person-plus me-1"></i>Registrar cliente
-    </a>
+    @if(auth()->user()->tieneRol('administrador', 'recepcion'))
+        <a href="{{ route('clientes.create') }}" class="btn btn-primary">
+            <i class="bi bi-person-plus me-1"></i>Registrar cliente
+        </a>
+    @endif
 </div>
 
 <div class="card border-0 shadow-sm mb-3">
@@ -54,13 +56,17 @@
                     </td>
                     <td class="text-end">
                         <a href="{{ route('clientes.show', $cliente) }}" class="btn btn-sm btn-outline-info">Ver</a>
-                        <a href="{{ route('clientes.edit', $cliente) }}" class="btn btn-sm btn-outline-warning">Editar</a>
-                        <form action="{{ route('clientes.destroy', $cliente) }}" method="POST" class="d-inline"
-                              onsubmit="return confirm('¿Seguro que deseas eliminar este cliente?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
-                        </form>
+                        @if(auth()->user()->tieneRol('administrador', 'recepcion'))
+                            <a href="{{ route('clientes.edit', $cliente) }}" class="btn btn-sm btn-outline-warning">Editar</a>
+                        @endif
+                        @if(auth()->user()->tieneRol('administrador'))
+                            <form action="{{ route('clientes.destroy', $cliente) }}" method="POST" class="d-inline"
+                                  onsubmit="return confirm('¿Seguro que deseas eliminar este cliente?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                            </form>
+                        @endif
                     </td>
                 </tr>
                 @empty

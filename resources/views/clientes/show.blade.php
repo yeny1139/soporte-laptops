@@ -9,17 +9,21 @@
         <span class="text-muted">DNI {{ $cliente->dni }}</span>
     </div>
     <div class="d-flex gap-2">
-        <a href="{{ route('clientes.edit', $cliente) }}" class="btn btn-warning">
-            <i class="bi bi-pencil-square me-1"></i>Editar
-        </a>
-        <form action="{{ route('clientes.destroy', $cliente) }}" method="POST"
-              onsubmit="return confirm('¿Eliminar a este cliente?')">
-            @csrf
-            @method('DELETE')
-            <button type="submit" class="btn btn-danger">
-                <i class="bi bi-trash me-1"></i>Eliminar
-            </button>
-        </form>
+        @if(auth()->user()->tieneRol('administrador', 'recepcion'))
+            <a href="{{ route('clientes.edit', $cliente) }}" class="btn btn-warning">
+                <i class="bi bi-pencil-square me-1"></i>Editar
+            </a>
+        @endif
+        @if(auth()->user()->tieneRol('administrador'))
+            <form action="{{ route('clientes.destroy', $cliente) }}" method="POST"
+                  onsubmit="return confirm('¿Eliminar a este cliente?')">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-danger">
+                    <i class="bi bi-trash me-1"></i>Eliminar
+                </button>
+            </form>
+        @endif
         <a href="{{ route('clientes.index') }}" class="btn btn-secondary">Volver al listado</a>
     </div>
 </div>

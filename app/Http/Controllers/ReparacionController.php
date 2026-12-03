@@ -53,21 +53,21 @@ class ReparacionController extends Controller
             ->with('success', 'Reparación registrada y orden marcada como reparada.');
     }
 
-    public function show(Reparacion $reparacione)
+    public function show(Reparacion $reparacion)
     {
-        $reparacione->load(['ordenServicio.cliente', 'ordenServicio.tecnico']);
+        $reparacion->load(['ordenServicio.cliente', 'ordenServicio.tecnico']);
 
-        return view('reparaciones.show', ['reparacion' => $reparacione]);
+        return view('reparaciones.show', compact('reparacion'));
     }
 
-    public function edit(Reparacion $reparacione)
+    public function edit(Reparacion $reparacion)
     {
-        $reparacione->load('ordenServicio.cliente');
+        $reparacion->load('ordenServicio.cliente');
 
-        return view('reparaciones.edit', ['reparacion' => $reparacione]);
+        return view('reparaciones.edit', compact('reparacion'));
     }
 
-    public function update(Request $request, Reparacion $reparacione)
+    public function update(Request $request, Reparacion $reparacion)
     {
         $data = $request->validate([
             'diagnostico'       => ['required', 'string'],
@@ -77,17 +77,17 @@ class ReparacionController extends Controller
             'fecha_entrega'     => ['nullable', 'date'],
         ]);
 
-        $reparacione->update($data);
+        $reparacion->update($data);
 
-        return redirect()->route('reparaciones.show', $reparacione)
+        return redirect()->route('reparaciones.show', $reparacion)
             ->with('success', 'Informe de reparación actualizado.');
     }
 
-    public function destroy(Reparacion $reparacione)
+    public function destroy(Reparacion $reparacion)
     {
-        DB::transaction(function () use ($reparacione) {
-            $ordenId = $reparacione->orden_servicio_id;
-            $reparacione->delete();
+        DB::transaction(function () use ($reparacion) {
+            $ordenId = $reparacion->orden_servicio_id;
+            $reparacion->delete();
 
             OrdenServicio::where('id', $ordenId)
                 ->update(['estado' => 'en_proceso']);
